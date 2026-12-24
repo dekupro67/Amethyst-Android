@@ -1,23 +1,19 @@
-name: Amethyst Debug APK CI
+name: Luffmine Integrated Android APK
 
 on:
   push:
     branches-ignore:
       - 'l10n_v3_openjdk'
-  pull_request:
-    branches-ignore:
-      - 'l10n_v3_openjdk'
-    types: [opened, reopened]
   workflow_dispatch:
 
 jobs:
-  build-debug:
-    name: Build Debug APK
+  build:
+    name: Build Luffmine + Amethyst Debug APK
     runs-on: ubuntu-22.04
     env:
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
     steps:
-      - name: Checkout
+      - name: Checkout Amethyst with native submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -28,7 +24,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Get JRE 8
+      - name: Download Amethyst Android JRE 8 component
         uses: dawidd6/action-download-artifact@v9
         with:
           workflow: build.yml
@@ -44,23 +40,23 @@ jobs:
           validate-wrappers: false
           gradle-version: '9.6.1'
 
-      - name: Prepare resources
+      - name: Apply Luffmine integration sources
         run: |
+          test -f luffmine-integration-pack.zip
+          python3 -m zipfile -e luffmine-integration-pack.zip .luffmine-integration
+          python3 .luffmine-integration/apply.py .
           ./scripts/languagelist_updater.sh
           mkdir -p out
 
-      - name: Build Debug APK
+      - name: Build integrated Debug APK
         run: |
           gradle :app_pojavlauncher:assembleDebug
-          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/app-debug.apk
+          cp app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/luffmine-amethyst-debug.apk
+          sha256sum out/luffmine-amethyst-debug.apk > out/luffmine-amethyst-debug.sha256
 
-      - name: Generate MD5
-        run: |
-          md5sum out/app-debug.apk > out/app-debug.md5
-
-      - name: Upload Debug APK
+      - name: Upload integrated APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-recommended
-          path: out/app-debug.*
+          name: luffmine-amethyst-debug
+          path: out/luffmine-amethyst-debug.*
           if-no-files-found: error
