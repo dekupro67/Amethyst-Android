@@ -45,6 +45,9 @@ jobs:
           test -f Luffmine-Integrated-Source-Pack.zip
           python3 -m zipfile -e Luffmine-Integrated-Source-Pack.zip .luffmine-integration
           python3 .luffmine-integration/apply.py .
+          # Kotlin Android plugin currently conflicts with AGP 9's new DSL.
+          # Use the compatibility mode recommended by the Gradle error message.
+          printf '\nandroid.newDsl=false\n' >> gradle.properties
           ./scripts/languagelist_updater.sh
           mkdir -p out
 
