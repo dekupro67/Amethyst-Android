@@ -71,6 +71,13 @@ jobs:
           python3 -m zipfile -e Luffmine-UI-Performance-Pack.zip .luffmine-ui-pack
           python3 .luffmine-ui-pack/luffmine-customize.py .luffmine-zalith2 .luffmine-ui-pack
 
+      - name: Apply Luffmine home, author and adaptive device settings
+        shell: bash
+        run: |
+          test -f Luffmine-Refinement-Pack.zip
+          python3 -m zipfile -e Luffmine-Refinement-Pack.zip .luffmine-refinement
+          python3 .luffmine-refinement/apply.py .luffmine-zalith2 .luffmine-refinement
+
       - name: Build Luffmine Debug APK for ARM64
         working-directory: .luffmine-zalith2
         shell: bash
