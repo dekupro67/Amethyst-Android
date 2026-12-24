@@ -77,6 +77,25 @@ jobs:
                   xml_file.write_text(updated, encoding="utf-8")
                   removed += 1
           print(f"Luffmine compatibility fixes applied; removed windowDimAmount from {removed} resource file(s).")
+
+          # The Android module namespace is net.kdt.pojavlaunch, but Luffmine Kotlin
+          # sources live in com.luffmine.launcher. Import Amethyst's generated R class
+          # explicitly so R.drawable.luffmine_logo resolves from this package.
+          kotlin_dir = Path("app_pojavlauncher/src/main/java/com/luffmine/launcher")
+          patched_sources = 0
+          for kt_file in kotlin_dir.rglob("*.kt"):
+              kotlin_text = kt_file.read_text(encoding="utf-8")
+              if re.search(r"\bR\.drawable\b", kotlin_text) and "import net.kdt.pojavlaunch.R" not in kotlin_text:
+                  kotlin_text, count = re.subn(
+                      r"(?m)^(package [^\n]+\n)",
+                      r"\1\nimport net.kdt.pojavlaunch.R\n",
+                      kotlin_text,
+                      count=1,
+                  )
+                  if count:
+                      kt_file.write_text(kotlin_text, encoding="utf-8")
+                      patched_sources += 1
+          print(f"Imported Amethyst R class in {patched_sources} Luffmine Kotlin source file(s).")
           PY_PATCH
           ./scripts/languagelist_updater.sh
           mkdir -p out
