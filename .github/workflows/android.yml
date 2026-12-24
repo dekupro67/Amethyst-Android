@@ -42,8 +42,8 @@ jobs:
 
       - name: Apply Luffmine integration sources
         run: |
-          test -f luffmine-integration-pack.zip
-          python3 -m zipfile -e luffmine-integration-pack.zip .luffmine-integration
+          test -f Luffmine-Integrated-Source-Pack.zip
+          python3 -m zipfile -e Luffmine-Integrated-Source-Pack.zip .luffmine-integration
           python3 .luffmine-integration/apply.py .
           ./scripts/languagelist_updater.sh
           mkdir -p out
