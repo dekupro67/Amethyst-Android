@@ -1,0 +1,94 @@
+name: Luffmine Zalith 2 APK
+
+on:
+  push:
+    branches:
+      - v3_openjdk
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ZALITH2_COMMIT: 88676851187f97aa1880b2cbde0cfa2b73d29fac
+
+jobs:
+  build:
+    name: Build Luffmine from Zalith 2 (ARM64)
+    runs-on: ubuntu-22.04
+    env:
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - name: Checkout the current Luffmine/Amethyst repository (for the existing debug key and integration pack)
+        uses: actions/checkout@v4
+        with:
+          ref: v3_openjdk
+
+      - name: Checkout audited Zalith Launcher 2 source
+        uses: actions/checkout@v4
+        with:
+          repository: ZalithLauncher/ZalithLauncher2
+          ref: 88676851187f97aa1880b2cbde0cfa2b73d29fac
+          path: .luffmine-zalith2
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Install Android NDK required by Zalith 2
+        shell: bash
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;25.2.9519653"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+
+      - name: Apply Luffmine branding and migration patches
+        shell: bash
+        run: |
+          test -f Luffmine-Zalith2-Integration-Pack.zip
+          python3 -m zipfile -e Luffmine-Zalith2-Integration-Pack.zip .luffmine-integration
+          python3 .luffmine-integration/apply.py .luffmine-zalith2 .
+          app_gradle=".luffmine-zalith2/ZalithLauncher/build.gradle.kts"
+          grep -Fq 'namespace = zalithPackageName' "$app_gradle"
+          grep -Fq 'applicationId = "org.angelauramc.amethyst"' "$app_gradle"
+          grep -Fq 'applicationIdSuffix = ".debug"' "$app_gradle"
+          keytool -list -keystore .luffmine-zalith2/ZalithLauncher/zalith_launcher_debug.jks \
+            -storepass android -alias androiddebugkey >/dev/null
+
+      - name: Build Luffmine Debug APK for ARM64
+        working-directory: .luffmine-zalith2
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon ZalithLauncher:assembleDebug -Darch=arm64
+          mkdir -p ../out
+          apk="$(find ZalithLauncher/build/outputs/apk/debug -type f -name '*.apk' | head -n 1)"
+          test -n "$apk"
+          cp "$apk" ../out/Luffmine-Launcher-arm64-debug.apk
+          sha256sum ../out/Luffmine-Launcher-arm64-debug.apk > ../out/Luffmine-Launcher-arm64-debug.sha256
+          tar --exclude-vcs --exclude='.gradle' --exclude='*/.gradle' \
+            --exclude='build' --exclude='*/build' \
+            -czf ../out/Luffmine-Zalith2-Source.tar.gz -C . .
+
+      - name: Upload Luffmine APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: luffmine-zalith2-arm64-debug
+          path: out/Luffmine-Launcher-arm64-debug.*
+          if-no-files-found: error
+
+      - name: Upload corresponding modified source (GPL-3.0)
+        uses: actions/upload-artifact@v4
+        with:
+          name: luffmine-zalith2-source
+          path: out/Luffmine-Zalith2-Source.tar.gz
+          if-no-files-found: error
