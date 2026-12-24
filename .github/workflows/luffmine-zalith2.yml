@@ -51,7 +51,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
 
-      - name: Apply Luffmine branding and migration patches
+      - name: Apply Luffmine branding and legacy account migration
         shell: bash
         run: |
           test -f Luffmine-Zalith2-Integration-Pack.zip
@@ -63,6 +63,13 @@ jobs:
           grep -Fq 'applicationIdSuffix = ".debug"' "$app_gradle"
           keytool -list -keystore .luffmine-zalith2/ZalithLauncher/zalith_launcher_debug.jks \
             -storepass android -alias androiddebugkey >/dev/null
+
+      - name: Apply Luffmine design, splash, Friends and performance profiles
+        shell: bash
+        run: |
+          test -f Luffmine-UI-Performance-Pack.zip
+          python3 -m zipfile -e Luffmine-UI-Performance-Pack.zip .luffmine-ui-pack
+          python3 .luffmine-ui-pack/luffmine-customize.py .luffmine-zalith2 .luffmine-ui-pack
 
       - name: Build Luffmine Debug APK for ARM64
         working-directory: .luffmine-zalith2
