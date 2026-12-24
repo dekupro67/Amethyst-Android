@@ -96,6 +96,29 @@ jobs:
                       kt_file.write_text(kotlin_text, encoding="utf-8")
                       patched_sources += 1
           print(f"Imported Amethyst R class in {patched_sources} Luffmine Kotlin source file(s).")
+
+          # The upstream Amethyst module deliberately compiles Java as Java 8.
+          # The Luffmine integration script raises it to 17, which makes JDK 21
+          # reject Amethyst's dalvik.annotation.optimization.CriticalNative stub
+          # as a split package in java.base. Restore Java 8 and align Kotlin bytecode.
+          java_compat = """
+          // Keep the upstream Amethyst Java compatibility level.
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+          }
+          """
+          app_gradle = Path("app_pojavlauncher/build.gradle")
+          gradle_text = app_gradle.read_text(encoding="utf-8")
+          marker_compat = "Keep the upstream Amethyst Java compatibility level."
+          if marker_compat not in gradle_text:
+              app_gradle.write_text(gradle_text.rstrip() + "\n" + java_compat, encoding="utf-8")
+          print("Restored Java/Kotlin JVM target 1.8 for Amethyst compatibility.")
           PY_PATCH
           ./scripts/languagelist_updater.sh
           mkdir -p out
