@@ -48,6 +48,36 @@ jobs:
           # Kotlin Android plugin currently conflicts with AGP 9's new DSL.
           # Use the compatibility mode recommended by the Gradle error message.
           printf '\nandroid.newDsl=false\n' >> gradle.properties
+          # Amethyst already bundles Apache Commons Compress and its Commons IO/Lang classes
+          # inside ExagearApacheCommons.jar. Exclude the duplicate Maven copy added by Luffmine.
+          python3 - <<'PY_PATCH'
+          from pathlib import Path
+          import re
+
+          app_gradle = Path("app_pojavlauncher/build.gradle")
+          gradle_text = app_gradle.read_text(encoding="utf-8")
+          exclusion = "\n// Reuse Apache Commons classes bundled by Amethyst.\nconfigurations.configureEach {\n    exclude group: 'org.apache.commons', module: 'commons-compress'\n}\n"
+          marker = "exclude group: 'org.apache.commons', module: 'commons-compress'"
+          if marker not in gradle_text:
+              app_gradle.write_text(gradle_text.rstrip() + exclusion, encoding="utf-8")
+
+          # This transparent host Activity does not need a dim amount. Remove the unsupported
+          # item injected by the integration theme before Android resource linking.
+          res_dir = Path("app_pojavlauncher/src/main/res")
+          removed = 0
+          for xml_file in res_dir.rglob("*.xml"):
+              source = xml_file.read_text(encoding="utf-8")
+              updated = re.sub(
+                  r"(?m)^[ \t]*<item\b[^>]*windowDimAmount[^>]*/>[ \t]*\r?\n?", "", source
+              )
+              updated = re.sub(
+                  r"(?m)^[ \t]*<item\b[^>]*windowDimAmount[^>]*>.*?</item>[ \t]*\r?\n?", "", updated
+              )
+              if updated != source:
+                  xml_file.write_text(updated, encoding="utf-8")
+                  removed += 1
+          print(f"Luffmine compatibility fixes applied; removed windowDimAmount from {removed} resource file(s).")
+          PY_PATCH
           ./scripts/languagelist_updater.sh
           mkdir -p out
 
